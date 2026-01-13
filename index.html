@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>새틀마루 장비 관리 - 로그인</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body { display: flex; justify-content: center; align-items: center; min-height: 100vh; font-family: 'Noto Sans KR', sans-serif; background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%); }
+        .login-card { background: white; padding: 40px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); text-align: center; width: 320px; }
+        h2 { margin-bottom: 25px; color: #1f2937; }
+        input { width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid #d1d5db; border-radius: 8px; box-sizing: border-box; }
+        button { width: 100%; padding: 12px; background: #667eea; color: white; border: none; border-radius: 8px; font-weight: 500; cursor: pointer; transition: background 0.3s; }
+        button:hover { background: #5a67d8; }
+        .error-message { color: #ef4444; margin-top: 10px; font-size: 0.9rem; display: none; }
+    </style>
+</head>
+<body>
+    <div class="login-card">
+        <h2>새틀마루 관리 로그인</h2>
+        <input type="email" id="email" placeholder="이메일" required>
+        <input type="password" id="password" placeholder="비밀번호" required>
+        <button id="loginBtn">로그인</button>
+        <p id="errorMessage" class="error-message"></p>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/9.6.7/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.7/firebase-auth-compat.js"></script>
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyANvoyyM1HwKsxk_6PvbRcI52SUUHsqcXE",
+            authDomain: "stmaru-db.firebaseapp.com",
+            projectId: "stmaru-db",
+            storageBucket: "stmaru-db.firebasestorage.app",
+            messagingSenderId: "869197693754",
+            appId: "1:869197693754:web:ae032c9904a2768e454603",
+            measurementId: "G-YECC3R0YKE"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+
+        // 이미 로그인 상태인지 확인
+        auth.onAuthStateChanged(user => {
+            if (user) {
+                // 로그인 되어 있으면 관리자 페이지로 이동
+                window.location.replace('admin.html');
+            }
+        });
+
+        const loginBtn = document.getElementById('loginBtn');
+        const emailInput = document.getElementById('email');
+        const passwordInput = document.getElementById('password');
+        const errorMessage = document.getElementById('errorMessage');
+
+        loginBtn.addEventListener('click', () => {
+            const email = emailInput.value;
+            const password = passwordInput.value;
+            errorMessage.style.display = 'none';
+
+            if (!email || !password) {
+                errorMessage.textContent = '이메일과 비밀번호를 입력해주세요.';
+                errorMessage.style.display = 'block';
+                return;
+            }
+
+            auth.signInWithEmailAndPassword(email, password)
+                .then(userCredential => {
+                    console.log("로그인 성공:", userCredential.user.email);
+                    window.location.replace('admin.html');
+                })
+                .catch(error => {
+                    console.error("로그인 실패:", error);
+                    errorMessage.textContent = '로그인 정보가 올바르지 않습니다.';
+                    errorMessage.style.display = 'block';
+                });
+        });
+    </script>
+</body>
+</html>

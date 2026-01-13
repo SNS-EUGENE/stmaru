@@ -1,0 +1,1544 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>새틀마루 장비 가동률 분석</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-zoom/2.0.1/chartjs-plugin-zoom.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            color: #333;
+            padding: 20px;
+        }
+        
+        .analytics-container {
+            max-width: 1600px;
+            margin: 0 auto;
+            display: none;
+        }
+        
+        .analytics-container.show {
+            display: block;
+            animation: fadeIn 0.6s ease-out;
+        }
+        
+        /* 헤더 스타일 */
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+            backdrop-filter: blur(10px);
+        }
+        
+        .header h1 {
+            font-size: 2.2rem;
+            color: #1a1a2e;
+            margin-bottom: 10px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .db-info {
+            background: linear-gradient(135deg, #10b981 0%, #34d399 100%);
+            color: #ffffff;
+            padding: 12px 20px;
+            border-radius: 12px;
+            margin: 15px 0;
+            font-size: 0.95rem;
+            font-weight: 500;
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.2);
+        }
+        
+        .header-actions {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-top: 20px;
+        }
+        
+        /* 기간 선택 컨트롤 */
+        .period-controls {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 25px;
+            margin-bottom: 25px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            backdrop-filter: blur(10px);
+        }
+        
+        .period-controls h3 {
+            color: #1f2937;
+            margin-bottom: 20px;
+            font-size: 1.3rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .period-grid {
+            display: flex;
+            gap: 20px;
+            align-items: end;
+        }
+        
+        .view-type-section {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+        
+        .period-inputs-section {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+        
+        .update-button-section {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+        
+        .period-detail {
+            margin-top: 15px;
+            padding: 12px 16px;
+            background: rgba(102, 126, 234, 0.1);
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+            color: #374151;
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+        
+        .date-range-inputs {
+            display: flex;
+            gap: 15px;
+            max-width: 500px;
+        }
+        
+        .week-selector {
+            display: flex;
+            gap: 15px;
+            max-width: 400px;
+        }
+        
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            max-width: 300px;
+            gap: 8px;
+        }
+        
+        .form-group label {
+            font-weight: 600;
+            color: #374151;
+            font-size: 0.9rem;
+        }
+        
+        .form-control {
+            padding: 12px 16px;
+            border: 2px solid #e5e7eb;
+            border-radius: 12px;
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+            background: white;
+            width: auto;
+            min-width: 140px;
+            font-weight: 500;
+            font-family: 'Noto Sans KR', sans-serif;
+        }
+        
+        /* 월 입력 필드 전용 스타일 */
+        input[type="month"] {
+            min-width: 160px;
+            font-family: 'Noto Sans KR', sans-serif;
+        }
+        
+        /* 날짜 입력 필드 전용 스타일 */
+        input[type="date"] {
+            min-width: 160px;
+            font-family: 'Noto Sans KR', sans-serif;
+        }
+        
+        /* 셀렉트 박스 전용 스타일 */
+        select.form-control {
+            min-width: 80px;
+            max-width: 100px;
+            font-family: 'Noto Sans KR', sans-serif;
+        }
+        
+        .form-control:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+            transform: translateY(-1px);
+        }
+        
+        /* 차트 유형 토글 */
+        .chart-type-toggle {
+            display: flex;
+            background: #f3f4f6;
+            border-radius: 12px;
+            padding: 4px;
+            gap: 4px;
+        }
+        
+        .toggle-option {
+            padding: 10px 16px;
+            border: none;
+            border-radius: 8px;
+            background: transparent;
+            color: #6b7280;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.85rem;
+            min-width: 60px;
+        }
+        
+        .toggle-option.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+        
+        /* 장비별 분석 컨트롤 */
+        .equipment-controls {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .equipment-count-selector {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .equipment-count-selector label {
+            font-size: 0.9rem;
+            color: #6b7280;
+            font-weight: 500;
+        }
+        
+        .equipment-count-selector select {
+            padding: 6px 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            background: white;
+            cursor: pointer;
+        }
+        
+        /* 버튼 스타일 */
+        .btn {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.95rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            text-decoration: none;
+            white-space: nowrap;
+            min-width: 140px;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-secondary {
+            background: linear-gradient(135deg, #64748b 0%, #475569 100%);
+            color: white;
+        }
+        
+        .btn-secondary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(100, 116, 139, 0.4);
+        }
+        
+        .btn-danger {
+            background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(220, 38, 38, 0.4);
+        }
+        
+        /* 차트 카드 */
+        .chart-card {
+            background: rgba(255, 255, 255, 0.98);
+            border-radius: 24px;
+            padding: 32px;
+            margin-bottom: 32px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.08), 0 8px 24px rgba(0,0,0,0.04);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.3);
+            transition: all 0.3s ease;
+            display: none;
+        }
+        
+        .chart-card.active {
+            display: block;
+            animation: fadeIn 0.6s ease-out;
+        }
+        
+        .chart-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 32px 80px rgba(0,0,0,0.12), 0 12px 32px rgba(0,0,0,0.06);
+        }
+        
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        
+        .chart-title {
+            font-size: 1.6rem;
+            font-weight: 700;
+            color: #1f2937;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .chart-subtitle {
+            font-size: 0.9rem;
+            color: #6b7280;
+            margin-top: 5px;
+            font-weight: 400;
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 440px;
+            margin-bottom: 28px;
+            border-radius: 20px;
+            overflow: hidden;
+            background: linear-gradient(135deg, rgba(248, 250, 252, 0.8) 0%, rgba(241, 245, 249, 0.6) 100%);
+            padding: 24px;
+            border: 1px solid rgba(226, 232, 240, 0.5);
+        }
+        
+        /* 통계 카드 그리드 */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 24px;
+            margin: 28px 0;
+        }
+        
+        .stat-card {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(248, 250, 252, 0.9) 100%);
+            padding: 28px;
+            border-radius: 20px;
+            text-align: center;
+            border: 1px solid rgba(226, 232, 240, 0.4);
+            transition: all 0.4s ease;
+            position: relative;
+            overflow: hidden;
+            backdrop-filter: blur(12px);
+        }
+        
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.6), transparent);
+            transition: left 0.6s ease;
+            border-radius: 20px;
+        }
+        
+        .stat-card:hover::before {
+            left: 100%;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-6px);
+            box-shadow: 0 20px 50px rgba(0,0,0,0.12), 0 8px 24px rgba(0,0,0,0.06);
+            border-color: rgba(102, 126, 234, 0.2);
+        }
+        
+        .stat-card h3 {
+            font-size: 0.85rem;
+            color: #64748b;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 600;
+        }
+        
+        .stat-number {
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin-bottom: 8px;
+            position: relative;
+            z-index: 1;
+            display: inline;
+        }
+        
+        .stat-unit {
+            font-size: 0.9rem;
+            color: #6b7280;
+            font-weight: 500;
+            display: inline;
+            margin-left: 4px;
+        }
+        
+        .stat-unit .additional-count {
+            font-size: 0.75rem;
+            color: #9ca3af;
+            font-weight: 400;
+            vertical-align: baseline;
+        }
+        
+        /* 상태별 색상 */
+        .high { color: #ef4444; }
+        .medium { color: #f59e0b; }
+        .low { color: #10b981; }
+        .average { color: #3b82f6; }
+        .total { color: #8b5cf6; }
+        
+        /* 분석 유형 탭 */
+        .analysis-tabs {
+            display: flex;
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 15px;
+            padding: 6px;
+            margin-bottom: 25px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        
+        .tab-option {
+            flex: 1;
+            min-width: 140px;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 10px;
+            background: transparent;
+            color: #6b7280;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+            text-align: center;
+        }
+        
+        .tab-option.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+            transform: translateY(-1px);
+        }
+        
+        .tab-option:hover:not(.active) {
+            background: rgba(102, 126, 234, 0.1);
+            color: #667eea;
+        }
+        
+        /* 장비별 차트 높이 증가 */
+        .chart-container.equipment-chart {
+            height: 600px;
+        }
+        
+        .chart-container.category-chart {
+            height: 500px;
+        }
+        
+        /* 로딩 및 상태 */
+        #loader {
+            text-align: center;
+            color: rgba(255,255,255,0.9);
+            font-size: 1.4rem;
+            padding-top: 35vh;
+            font-weight: 500;
+        }
+        
+        #loader::before {
+            content: '';
+            display: inline-block;
+            width: 50px;
+            height: 50px;
+            border: 4px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: #667eea;
+            animation: spin 1s ease-in-out infinite;
+            margin-bottom: 20px;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .error {
+            background: rgba(239, 68, 68, 0.9);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            margin: 20px 0;
+            text-align: center;
+            font-weight: 500;
+        }
+        
+        /* 반응형 디자인 */
+        @media (max-width: 768px) {
+            .analytics-container {
+                padding: 10px;
+            }
+            
+            .header h1 {
+                font-size: 1.8rem;
+            }
+            
+            .period-grid {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 15px;
+            }
+            
+            .view-type-section, .period-inputs-section, .update-button-section {
+                width: 100%;
+            }
+            
+            .chart-header {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            
+            .chart-container {
+                height: 300px;
+            }
+            
+            .analysis-tabs {
+                flex-direction: column;
+            }
+            
+            .tab-option {
+                min-width: auto;
+            }
+            
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        /* 애니메이션 */
+        .fade-in {
+            animation: fadeIn 0.6s ease-out;
+        }
+        
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .slide-up {
+            animation: slideUp 0.4s ease-out;
+        }
+        
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="loader">
+        📊 데이터베이스에 연결하고 사용자를 확인하는 중...
+    </div>
+
+    <div class="analytics-container" id="mainContent">
+        <div class="header fade-in">
+            <h1>📊 새틀마루 장비 가동률 분석</h1>
+            <div class="db-info">
+                🔥 실시간 데이터베이스 연동 | 최신 데이터로 분석합니다
+            </div>
+            
+            <div class="header-actions">
+                <a href="admin.html" class="btn btn-secondary">
+                    ⚙️ 관리자 페이지
+                </a>
+                <a href="index.html" class="btn btn-secondary">
+                    🏠 대시보드
+                </a>
+                <button class="btn btn-danger" onclick="logout()">
+                    🚪 로그아웃
+                </button>
+            </div>
+        </div>
+
+        <div class="period-controls slide-up">
+            <h3>🗓️ 분석 기간 설정</h3>
+            <div class="period-grid">
+                <div class="view-type-section">
+                    <label for="viewType">보기 유형</label>
+                    <div class="chart-type-toggle">
+                        <button class="toggle-option active" data-type="daily">일별</button>
+                        <button class="toggle-option" data-type="weekly">주별</button>
+                        <button class="toggle-option" data-type="monthly">월별</button>
+                    </div>
+                </div>
+                
+                <div class="period-inputs-section">
+                    <div class="date-range-inputs" id="dailyInputs">
+                        <div class="form-group">
+                            <label for="startDate">시작일</label>
+                            <input type="date" id="startDate" class="form-control">
+                        </div>
+                        <div class="form-group">
+                            <label for="endDate">종료일</label>
+                            <input type="date" id="endDate" class="form-control">
+                        </div>
+                    </div>
+                    
+                    <div class="week-selector" id="weeklyInputs" style="display: none;">
+                        <div class="form-group">
+                            <label for="weekMonth">연월</label>
+                            <input type="month" id="weekMonth" class="form-control">
+                        </div>
+                        <div class="form-group">
+                            <label for="weekNumber">주차</label>
+                            <select id="weekNumber" class="form-control">
+                                <option value="all">전체</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="date-range-inputs" id="monthlyInputs" style="display: none;">
+                        <div class="form-group">
+                            <label for="startPeriod">시작월</label>
+                            <input type="month" id="startPeriod" class="form-control">
+                        </div>
+                        <div class="form-group">
+                            <label for="endPeriod">종료월</label>
+                            <input type="month" id="endPeriod" class="form-control">
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="update-button-section">
+                    <label>&nbsp;</label>
+                    <button class="btn btn-primary" onclick="updateAnalysis()">
+                        📈 분석 업데이트
+                    </button>
+                </div>
+            </div>
+            
+            <div class="period-detail" id="periodDetail">
+                📅 분석 기간을 설정해주세요
+            </div>
+        </div>
+
+        <div class="analysis-tabs slide-up">
+            <button class="tab-option active" data-tab="period">📅 기간별 분석</button>
+            <button class="tab-option" data-tab="equipment">⚙️ 장비별 분석</button>
+            <button class="tab-option" data-tab="category">🏷️ 카테고리별 분석</button>
+            <button class="tab-option" data-tab="combination">🔥 조합 분석</button>
+        </div>
+
+        <div class="chart-card active fade-in" id="periodAnalysis">
+            <div class="chart-header">
+                <div>
+                    <h2 class="chart-title" id="periodChartTitle">📈 기간별 장비 가동률 트렌드</h2>
+                    <p class="chart-subtitle">선택된 기간 동안의 전체 장비 가동률 변화</p>
+                </div>
+            </div>
+            
+            <div class="chart-container">
+                <canvas id="periodChart"></canvas>
+            </div>
+            
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <h3>최고 가동률</h3>
+                    <div class="stat-number high" id="maxUtilization">-</div>
+                    <div class="stat-unit" id="maxPeriod">%</div>
+                </div>
+                <div class="stat-card">
+                    <h3>최저 가동률</h3>
+                    <div class="stat-number low" id="minUtilization">-</div>
+                    <div class="stat-unit" id="minPeriod">%</div>
+                </div>
+                <div class="stat-card">
+                    <h3>평균 가동률</h3>
+                    <div class="stat-number average" id="avgUtilization">-</div>
+                    <div class="stat-unit">%</div>
+                </div>
+                <div class="stat-card">
+                    <h3>총 예약 건수</h3>
+                    <div class="stat-number total" id="totalRentals">-</div>
+                    <div class="stat-unit">건</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="chart-card fade-in" id="equipmentAnalysis">
+            <div class="chart-header">
+                <div>
+                    <h2 class="chart-title" id="equipmentChartTitle">⚙️ 장비별 가동률 순위</h2>
+                    <p class="chart-subtitle">가동률이 높은 상위 장비 목록</p>
+                </div>
+                <div class="equipment-controls">
+                    <div class="equipment-count-selector">
+                        <label for="equipmentCount">표시 개수:</label>
+                        <select id="equipmentCount" onchange="updateAnalysis()">
+                            <option value="10">상위 10개</option>
+                            <option value="15">상위 15개</option>
+                            <option value="20" selected>상위 20개</option>
+                            <option value="30">상위 30개</option>
+                            <option value="all">전체</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="chart-container equipment-chart">
+                <canvas id="equipmentChart"></canvas>
+            </div>
+        </div>
+
+        <div class="chart-card fade-in" id="categoryAnalysis">
+            <div class="chart-header">
+                <div>
+                    <h2 class="chart-title" id="categoryChartTitle">🏷️ 카테고리별 가동률 분포</h2>
+                    <p class="chart-subtitle">장비 분류별 평균 가동률 비교</p>
+                </div>
+            </div>
+            
+            <div class="chart-container category-chart">
+                <canvas id="categoryChart"></canvas>
+            </div>
+        </div>
+
+        <div class="chart-card fade-in" id="combinationAnalysis">
+            <div class="chart-header">
+                <div>
+                    <h2 class="chart-title" id="combinationChartTitle">🔥 인기 장비 조합 분석</h2>
+                    <p class="chart-subtitle">함께 예약되는 장비 조합 패턴</p>
+                </div>
+            </div>
+            
+            <div class="chart-container">
+                <canvas id="combinationChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/9.6.7/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.7/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.7/firebase-auth-compat.js"></script>
+    
+    <script>
+        // Firebase 설정
+        const firebaseConfig = {
+            apiKey: "AIzaSyANvoyyM1HwKsxk_6PvbRcI52SUUHsqcXE",
+            authDomain: "stmaru-db.firebaseapp.com",
+            projectId: "stmaru-db",
+            storageBucket: "stmaru-db.firebasestorage.app",
+            messagingSenderId: "869197693754",
+            appId: "1:869197693754:web:ae032c9904a2768e454603",
+            measurementId: "G-YECC3R0YKE"
+        };
+        
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        const auth = firebase.auth();
+
+        // 전역 변수
+        let allRentals = [];
+        let currentAnalysisType = 'period';
+        let currentViewType = 'daily';
+        let currentPeriodInfo = { start: '', end: '', type: '일별' };
+        let charts = {
+            period: null,
+            equipment: null,
+            category: null,
+            combination: null
+        };
+        
+        // 장비별 보유 수량
+        const equipmentStock = {
+            '소니 A7C': 6,
+            '소니 A7M4': 4,
+            '캐논 5D Mark IV': 4,
+            '캐논 EOS-1D': 1,
+            '캐논 렌즈 70-200mm': 1,
+            '소니 렌즈 24-105mm': 2,
+            '소니 렌즈 24-70 GM ll': 2,
+            '소니 렌즈 28-135mm': 1,
+            '소니 렌즈 28-60mm': 6,
+            '캐논 렌즈 16-35mm': 1,
+            '캐논 렌즈 24-105mm': 1,
+            '캐논 렌즈 24-70mm': 1,
+            '탐론 렌즈 20mm': 2,
+            '탐론 렌즈 28-75mm': 4,
+            '탐론 렌즈 28-200mm': 2,
+            '탐론 렌즈 35mm': 2,
+            '탐론 렌즈 150-500mm': 1,
+            '렌즈 필터': 3,
+            'ECM-XYST1M (콘덴서 마이크)': 1,
+            'ECM-B110 (샷건 마이크)': 3,
+            'ECM-W2BT (무선 외장 마이크)': 4,
+            'RODE NTG-3 (붐 마이크)': 4,
+            'SONY UWP-D21 (무선 마이크)': 1,
+            'E-IMAGE EG04A': 6,
+            'E-IMAGE EG05A': 4,
+            'Sachtler ACE (+ Zeapon 슬라이더)': 1,
+            'Meagled SP1000 + Astand': 1,
+            'Aputure 300X + C스탠드': 1,
+            'Aputure 300D + C스탠드': 1,
+            'Aputure Light Dorm': 1,
+            'Aputure Lantern 26in5': 1,
+            'Sandbag': 1,
+            '짐벌 로닌 SC': 1,
+            '짐벌 로닌 S': 1,
+            '스모그 머신': 1,
+            '소니 외장 모니터 FHD5 세트': 2,
+            '스몰리그 그립 세트': 1,
+            '스몰리그 케이지 세트': 1,
+            '배터리': 14,
+            '충전기': 7,
+            '리더기': 1,
+            '메모리카드': 22,
+            '가방': 3,
+            '이어폰': 1,
+            'HDMI 케이블': 1,
+            '턴테이블': 1
+        };
+
+        // 장비 카테고리 정의
+        const equipmentCategories = {
+            '카메라': ['소니 A7C', '소니 A7M4', '캐논 5D Mark IV', '캐논 EOS-1D'],
+            '렌즈': ['소니 렌즈 24-105mm', '소니 렌즈 24-70 GM ll', '소니 렌즈 28-135mm', '소니 렌즈 28-60mm', '캐논 렌즈 16-35mm', '캐논 렌즈 24-105mm', '캐논 렌즈 24-70mm', '캐논 렌즈 70-200mm', '탐론 렌즈 20mm', '탐론 렌즈 28-75mm', '탐론 렌즈 28-200mm', '탐론 렌즈 35mm', '탐론 렌즈 150-500mm', '렌즈 필터'],
+            '마이크': ['ECM-XYST1M (콘덴서 마이크)', 'ECM-B110 (샷건 마이크)', 'ECM-W2BT (무선 외장 마이크)', 'RODE NTG-3 (붐 마이크)', 'SONY UWP-D21 (무선 마이크)'],
+            '트라이포드': ['E-IMAGE EG04A', 'E-IMAGE EG05A', 'Sachtler ACE (+ Zeapon 슬라이더)'],
+            '조명': ['Meagled SP1000 + Astand', 'Aputure 300X + C스탠드', 'Aputure 300D + C스탠드', 'Aputure Light Dorm', 'Aputure Lantern 26in5', 'Sandbag'],
+            '기타': ['짐벌 로닌 SC', '짐벌 로닌 S', '스모그 머신', '소니 외장 모니터 FHD5 세트', '스몰리그 그립 세트', '스몰리그 케이지 세트', '배터리', '충전기', '리더기', '메모리카드', '가방', '이어폰', 'HDMI 케이블', '턴테이블']
+        };
+        
+        // 카테고리별 색상
+        const categoryColors = {
+            '카메라': '#667eea',
+            '렌즈': '#10b981', 
+            '마이크': '#f59e0b',
+            '트라이포드': '#ef4444',
+            '조명': '#8b5cf6',
+            '기타': '#6b7280'
+        };
+
+        // 인증 상태 확인
+        auth.onAuthStateChanged(user => {
+            if (user) {
+                document.getElementById('loader').style.display = 'none';
+                document.getElementById('mainContent').classList.add('show');
+                loadDataFromFirestore();
+            } else {
+                window.location.replace('login.html');
+            }
+        });
+        
+        // 로그아웃 함수
+        function logout() {
+            if (confirm("로그아웃 하시겠습니까?")) {
+                auth.signOut();
+            }
+        }
+
+        // Firestore에서 데이터 로드
+        async function loadDataFromFirestore() {
+            const loader = document.getElementById('loader');
+            loader.textContent = '📊 데이터를 불러오는 중...';
+            loader.style.display = 'block';
+            
+            try {
+                const snapshot = await db.collection("rentals").get();
+                allRentals = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                console.log('Firebase에서 로드된 예약 데이터:', allRentals.length, '개');
+                initializeAppLogic();
+            } catch (error) {
+                console.error('데이터 로드 오류:', error);
+                alert("데이터를 불러오는 데 실패했습니다: " + error.message);
+            } finally {
+                loader.style.display = 'none';
+            }
+        }
+
+        // 앱 로직 초기화
+        function initializeAppLogic() {
+            // 이벤트 리스너 설정
+            setupEventListeners();
+            
+            // 기본값 설정
+            setDefaultDates();
+            
+            // 초기 분석 실행
+            updateAnalysis();
+        }
+
+        // 이벤트 리스너 설정
+        function setupEventListeners() {
+            // 뷰 타입 토글
+            document.querySelectorAll('.toggle-option').forEach(button => {
+                button.addEventListener('click', () => {
+                    switchViewType(button.dataset.type);
+                });
+            });
+            
+            // 탭 전환
+            document.querySelectorAll('.tab-option').forEach(button => {
+                button.addEventListener('click', () => {
+                    switchTab(button.dataset.tab);
+                });
+            });
+            
+            // 날짜 변경 이벤트
+            ['startDate', 'endDate', 'weekMonth', 'weekNumber', 'startPeriod', 'endPeriod'].forEach(id => {
+                const element = document.getElementById(id);
+                if (element) {
+                    element.addEventListener('change', updateAnalysis);
+                }
+            });
+            
+            // 주차 선택 특별 처리
+            document.getElementById('weekMonth').addEventListener('change', updateWeekOptions);
+        }
+
+        // 기본 날짜 설정
+        function setDefaultDates() {
+            const today = new Date();
+            const threeMonthsAgo = new Date();
+            threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
+            
+            // 일별 기본값 (3개월 전 ~ 오늘)
+            document.getElementById('startDate').value = threeMonthsAgo.toISOString().split('T')[0];
+            document.getElementById('endDate').value = today.toISOString().split('T')[0];
+            
+            // 주별 기본값 (현재 월)
+            document.getElementById('weekMonth').value = today.toISOString().slice(0, 7);
+            
+            // 월별 기본값 (3개월 전 ~ 현재 월)
+            document.getElementById('startPeriod').value = threeMonthsAgo.toISOString().slice(0, 7);
+            document.getElementById('endPeriod').value = today.toISOString().slice(0, 7);
+            
+            updateWeekOptions();
+        }
+
+        // 뷰 타입 전환
+        function switchViewType(viewType) {
+            currentViewType = viewType;
+            
+            // 입력 필드 표시/숨김
+            document.getElementById('dailyInputs').style.display = viewType === 'daily' ? 'flex' : 'none';
+            document.getElementById('weeklyInputs').style.display = viewType === 'weekly' ? 'flex' : 'none';
+            document.getElementById('monthlyInputs').style.display = viewType === 'monthly' ? 'flex' : 'none';
+            
+            // 토글 버튼 활성화
+            document.querySelectorAll('.toggle-option').forEach(button => {
+                button.classList.toggle('active', button.dataset.type === viewType);
+            });
+            
+            if (viewType === 'weekly') {
+                updateWeekOptions();
+            }
+            
+            updateAnalysis();
+        }
+
+        // 탭 전환
+        function switchTab(tabName) {
+            currentAnalysisType = tabName;
+            
+            // 탭 활성화
+            document.querySelectorAll('.tab-option').forEach(button => {
+                button.classList.toggle('active', button.dataset.tab === tabName);
+            });
+            
+            // 차트 카드 표시/숨김
+            document.querySelectorAll('.chart-card').forEach(card => {
+                card.classList.toggle('active', card.id.startsWith(tabName));
+            });
+            
+            updateAnalysis();
+        }
+
+        // 주차 옵션 업데이트
+        function updateWeekOptions() {
+            const monthInput = document.getElementById('weekMonth').value;
+            const weekSelect = document.getElementById('weekNumber');
+            
+            if (!monthInput) return;
+            
+            const [year, monthNum] = monthInput.split('-').map(Number);
+            const lastDay = new Date(year, monthNum, 0).getDate();
+            
+            // 주차 계산 (단순화)
+            let weekCount = 0;
+            for (let i = 1; i <= lastDay; i++) {
+                if (new Date(year, monthNum - 1, i).getDay() === 1) {
+                    weekCount++;
+                }
+            }
+            if (new Date(year, monthNum - 1, 1).getDay() !== 1) {
+                weekCount++;
+            }
+
+            const currentVal = weekSelect.value;
+            weekSelect.innerHTML = '<option value="all">전체</option>';
+            
+            for (let i = 1; i <= weekCount; i++) {
+                weekSelect.innerHTML += `<option value="${i}">${i}주차</option>`;
+            }
+            
+            if (weekSelect.querySelector(`option[value="${currentVal}"]`)) {
+                weekSelect.value = currentVal;
+            }
+        }
+        
+        // 분석 컨텍스트 가져오기
+        function getAnalysisContext() {
+            let startDateStr, endDateStr;
+            
+            if (currentViewType === 'daily') {
+                startDateStr = document.getElementById('startDate').value;
+                endDateStr = document.getElementById('endDate').value;
+            } else if (currentViewType === 'monthly') {
+                const startMonth = document.getElementById('startPeriod').value;
+                const endMonth = document.getElementById('endPeriod').value;
+                startDateStr = `${startMonth}-01`;
+                const [endYear, endMonthNum] = endMonth.split('-').map(Number);
+                endDateStr = new Date(endYear, endMonthNum, 0).toISOString().split('T')[0];
+            } else { // weekly
+                const month = document.getElementById('weekMonth').value;
+                const week = document.getElementById('weekNumber').value;
+                const [year, monthNum] = month.split('-').map(Number);
+                
+                if (week === 'all') {
+                    startDateStr = new Date(year, monthNum - 1, 1).toISOString().split('T')[0];
+                    endDateStr = new Date(year, monthNum, 0).toISOString().split('T')[0];
+                } else {
+                    // 특정 주차 계산
+                    const firstDayOfMonth = new Date(year, monthNum - 1, 1);
+                    let dayOfWeek = firstDayOfMonth.getDay();
+                    let firstMondayDay = 1 + (dayOfWeek === 0 ? 1 : (8 - dayOfWeek) % 7);
+                    
+                    const weekStartDay = firstMondayDay + (parseInt(week) - 1) * 7;
+                    const weekStartDate = new Date(year, monthNum - 1, weekStartDay);
+                    const weekEndDate = new Date(weekStartDate);
+                    weekEndDate.setDate(weekEndDate.getDate() + 6);
+                    
+                    startDateStr = weekStartDate.toISOString().split('T')[0];
+                    endDateStr = weekEndDate.toISOString().split('T')[0];
+                }
+            }
+            
+            if (!startDateStr || !endDateStr) {
+                return { startDate: null, endDate: null, periodDays: 0, filteredRentals: [] };
+            }
+            
+            const startDate = new Date(startDateStr);
+            const endDate = new Date(endDateStr);
+            const periodDays = Math.round((endDate - startDate) / (1000 * 60 * 60 * 24)) + 1;
+            
+            const filteredRentals = allRentals.filter(rental => {
+                const rentalStart = new Date(rental.start);
+                const rentalEnd = new Date(rental.end);
+                return rentalStart <= endDate && rentalEnd >= startDate;
+            });
+            
+            return { startDate, endDate, periodDays, filteredRentals };
+        }
+
+        // 기간 정보 업데이트
+        function updatePeriodDetail() {
+            const { startDate, endDate } = getAnalysisContext();
+            
+            if (startDate && endDate) {
+                const periodText = `${startDate.toLocaleDateString('ko-KR')} ~ ${endDate.toLocaleDateString('ko-KR')}`;
+                document.getElementById('periodDetail').textContent = `📅 분석 기간: ${periodText} (${currentViewType === 'daily' ? '일별' : currentViewType === 'weekly' ? '주별' : '월별'})`;
+                
+                currentPeriodInfo = {
+                    start: startDate.toLocaleDateString('ko-KR'),
+                    end: endDate.toLocaleDateString('ko-KR'),
+                    type: currentViewType === 'daily' ? '일별' : currentViewType === 'weekly' ? '주별' : '월별'
+                };
+            }
+        }
+
+        // 차트 제목 업데이트
+        function updateChartTitles() {
+            const { startDate, endDate } = getAnalysisContext();
+            
+            if (startDate && endDate) {
+                const periodText = `(${startDate.toLocaleDateString('ko-KR')} ~ ${endDate.toLocaleDateString('ko-KR')})`;
+                
+                document.getElementById('periodChartTitle').textContent = `📈 기간별 가동률 트렌드 ${periodText}`;
+                document.getElementById('equipmentChartTitle').textContent = `⚙️ 장비별 가동률 순위 ${periodText}`;
+                document.getElementById('categoryChartTitle').textContent = `🏷️ 카테고리별 가동률 분포 ${periodText}`;
+                document.getElementById('combinationChartTitle').textContent = `🔥 인기 장비 조합 분석 ${periodText}`;
+            }
+        }
+
+        // 분석 업데이트
+        function updateAnalysis() {
+            if (typeof Chart === 'undefined') return;
+            
+            const { startDate, endDate, periodDays, filteredRentals } = getAnalysisContext();
+            if (!startDate) return;
+
+            updatePeriodDetail();
+            updateChartTitles();
+            
+            switch (currentAnalysisType) {
+                case 'period':
+                    createPeriodUtilizationChart(startDate, endDate, periodDays, filteredRentals);
+                    break;
+                case 'equipment':
+                    createEquipmentUtilizationChart(startDate, endDate, periodDays, filteredRentals);
+                    break;
+                case 'category':
+                    createCategoryUtilizationChart(startDate, endDate, periodDays, filteredRentals);
+                    break;
+                case 'combination':
+                    createCombinationChart(filteredRentals);
+                    break;
+            }
+        }
+
+        // 차트 생성 헬퍼 함수
+        function createChart(canvasId, type, data, options) {
+            const chartKey = canvasId.replace('Chart', '');
+            if (charts[chartKey]) {
+                charts[chartKey].destroy();
+            }
+            const ctx = document.getElementById(canvasId).getContext('2d');
+            charts[chartKey] = new Chart(ctx, { type, data, options });
+        }
+        
+        // 기간별 가동률 차트
+        function createPeriodUtilizationChart(startDate, endDate, periodDays, filteredRentals) {
+            const labels = [];
+            const utilData = [];
+            const totalRentalsData = [];
+            
+            for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
+                labels.push(d.toLocaleDateString('ko-KR', { month: '2-digit', day: '2-digit' }));
+                
+                let totalUsed = 0;
+                let totalStock = Object.values(equipmentStock).reduce((s, c) => s + c, 0);
+                let dailyRentals = 0;
+                
+                const currentDate = new Date(d);
+                filteredRentals.forEach(r => {
+                    const rentalStart = new Date(r.start);
+                    const rentalEnd = new Date(r.end);
+                    if (currentDate >= rentalStart && currentDate <= rentalEnd) {
+                        totalUsed += (r.count || 1);
+                        dailyRentals++;
+                    }
+                });
+                
+                utilData.push(totalStock > 0 ? (totalUsed / totalStock) * 100 : 0);
+                totalRentalsData.push(dailyRentals);
+            }
+            
+            createChart('periodChart', 'line', {
+                labels: labels,
+                datasets: [{
+                    label: '가동률 (%)',
+                    data: utilData,
+                    borderColor: '#667eea',
+                    backgroundColor: 'rgba(102, 126, 234, 0.08)',
+                    borderWidth: 3.5,
+                    fill: true,
+                    tension: 0.4,
+                    pointBackgroundColor: utilData.map(value => {
+                        if (value >= 70) return '#ef4444';
+                        if (value >= 40) return '#f59e0b';
+                        return '#10b981';
+                    }),
+                    pointBorderColor: '#ffffff',
+                    pointBorderWidth: 2,
+                    pointRadius: 4,
+                    pointHoverRadius: 6
+                }]
+            }, {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: 'rgba(15, 23, 42, 0.95)',
+                        titleColor: '#f1f5f9',
+                        bodyColor: '#e2e8f0',
+                        borderColor: 'rgba(102, 126, 234, 0.3)',
+                        borderWidth: 2,
+                        cornerRadius: 12,
+                        padding: 16,
+                        callbacks: {
+                            label: function(context) {
+                                const index = context.dataIndex;
+                                return [
+                                    `가동률: ${context.parsed.y.toFixed(1)}%`,
+                                    `예약 건수: ${totalRentalsData[index]}건`
+                                ];
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        min: 0,
+                        ticks: {
+                            callback: value => value + '%',
+                            color: '#64748b',
+                            font: { size: 12, weight: '500' }
+                        },
+                        grid: {
+                            color: 'rgba(148, 163, 184, 0.12)',
+                            drawBorder: false
+                        }
+                    },
+                    x: {
+                        ticks: {
+                            color: '#64748b',
+                            font: { size: 12, weight: '500' }
+                        },
+                        grid: { display: false }
+                    }
+                },
+                animation: {
+                    duration: 1800,
+                    easing: 'easeOutQuart'
+                }
+            });
+            
+            // 통계 업데이트
+            updatePeriodStats(utilData, totalRentalsData);
+        }
+
+        // 기간별 통계 업데이트
+        function updatePeriodStats(utilizationData, totalRentalsData) {
+            const maxValue = Math.max(...utilizationData);
+            const minValue = Math.min(...utilizationData);
+            const avg = utilizationData.reduce((sum, val) => sum + val, 0) / utilizationData.length;
+            const totalRentals = totalRentalsData.reduce((sum, val) => sum + val, 0);
+
+            document.getElementById('maxUtilization').textContent = (isFinite(maxValue) ? maxValue.toFixed(1) : '-');
+            document.getElementById('minUtilization').textContent = (isFinite(minValue) ? minValue.toFixed(1) : '-');
+            document.getElementById('avgUtilization').textContent = isFinite(avg) ? avg.toFixed(1) : '-';
+            document.getElementById('totalRentals').textContent = totalRentals;
+        }
+
+        // 장비별 가동률 차트
+        function createEquipmentUtilizationChart(startDate, endDate, periodDays, filteredRentals) {
+            const equipmentCount = document.getElementById('equipmentCount').value;
+            
+            const equipmentData = Object.keys(equipmentStock).map(equipment => {
+                const stock = equipmentStock[equipment] || 1;
+                let totalRentedDays = 0;
+                
+                filteredRentals.filter(r => r.equipment === equipment).forEach(rental => {
+                    const overlapStart = new Date(Math.max(startDate, new Date(rental.start)));
+                    const overlapEnd = new Date(Math.min(endDate, new Date(rental.end)));
+                    if (overlapStart <= overlapEnd) {
+                        totalRentedDays += (Math.round((overlapEnd - overlapStart) / (1000*60*60*24)) + 1) * (rental.count || 1);
+                    }
+                });
+                
+                const utilization = (stock * periodDays > 0) ? (totalRentedDays / (stock * periodDays)) * 100 : 0;
+                const category = getEquipmentCategory(equipment);
+                
+                return { 
+                    name: equipment, 
+                    utilization: Math.min(100, utilization),
+                    category: category,
+                    color: categoryColors[category] || '#6b7280'
+                };
+            }).sort((a, b) => b.utilization - a.utilization);
+
+            const displayData = equipmentCount === 'all' ? 
+                equipmentData : equipmentData.slice(0, parseInt(equipmentCount));
+
+            const labels = displayData.map(item => 
+                item.name.length > 20 ? item.name.substring(0, 20) + '...' : item.name);
+            const data = displayData.map(item => item.utilization);
+            const colors = displayData.map(item => item.color);
+
+            createChart('equipmentChart', 'bar', {
+                labels: labels,
+                datasets: [{
+                    label: '가동률 (%)',
+                    data: data,
+                    backgroundColor: colors.map(color => color + '80'),
+                    borderColor: colors,
+                    borderWidth: 2,
+                    borderRadius: 6
+                }]
+            }, { 
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                        callbacks: {
+                            label: function(context) {
+                                const item = displayData[context.dataIndex];
+                                return [
+                                    `가동률: ${item.utilization.toFixed(1)}%`,
+                                    `카테고리: ${item.category}`
+                                ];
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: { 
+                        max: 100, 
+                        beginAtZero: true, 
+                        min: 0, 
+                        ticks: { 
+                            callback: v => v + '%',
+                            color: '#64748b'
+                        },
+                        grid: {
+                            color: 'rgba(148, 163, 184, 0.12)'
+                        }
+                    },
+                    y: {
+                        ticks: {
+                            font: { size: 11 },
+                            color: '#64748b'
+                        }
+                    }
+                },
+                animation: {
+                    duration: 1200,
+                    easing: 'easeOutQuart'
+                }
+            });
+        }
+
+        // 장비별 카테고리 찾기
+        function getEquipmentCategory(equipmentName) {
+            for (const [category, equipments] of Object.entries(equipmentCategories)) {
+                if (equipments.includes(equipmentName)) {
+                    return category;
+                }
+            }
+            return '기타';
+        }
+
+        // 카테고리별 가동률 차트
+        function createCategoryUtilizationChart(startDate, endDate, periodDays, filteredRentals) {
+            const categoryData = Object.keys(equipmentCategories).map(category => {
+                let totalRentedDays = 0;
+                let totalAvailableDays = 0;
+                
+                equipmentCategories[category].forEach(equipment => {
+                    const stock = equipmentStock[equipment] || 1;
+                    totalAvailableDays += stock * periodDays;
+                    
+                    filteredRentals.filter(r => r.equipment === equipment).forEach(rental => {
+                        const overlapStart = new Date(Math.max(startDate, new Date(rental.start)));
+                        const overlapEnd = new Date(Math.min(endDate, new Date(rental.end)));
+                        if (overlapStart <= overlapEnd) {
+                            totalRentedDays += (Math.round((overlapEnd - overlapStart) / (1000*60*60*24)) + 1) * (rental.count || 1);
+                        }
+                    });
+                });
+                
+                const utilization = totalAvailableDays > 0 ? (totalRentedDays / totalAvailableDays) * 100 : 0;
+                return { category, utilization: Math.min(100, utilization) };
+            });
+
+            createChart('categoryChart', 'doughnut', {
+                labels: categoryData.map(d => d.category),
+                datasets: [{ 
+                    data: categoryData.map(d => d.utilization),
+                    backgroundColor: Object.values(categoryColors),
+                    borderColor: Object.values(categoryColors),
+                    borderWidth: 2
+                }]
+            }, { 
+                responsive: true, 
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'right',
+                        labels: {
+                            padding: 20,
+                            usePointStyle: true,
+                            font: { size: 12 }
+                        }
+                    },
+                    tooltip: {
+                        backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                        callbacks: {
+                            label: function(context) {
+                                const item = categoryData[context.dataIndex];
+                                return `${item.category}: ${item.utilization.toFixed(1)}%`;
+                            }
+                        }
+                    }
+                },
+                animation: {
+                    duration: 1500,
+                    easing: 'easeOutQuart'
+                }
+            });
+        }
+
+        // 조합 분석 차트
+        function createCombinationChart(filteredRentals) {
+            const combinations = {};
+            const userGroups = {};
+            
+            filteredRentals.forEach(rental => {
+                const key = `${rental.user}_${rental.start}_${rental.end}`;
+                if (!userGroups[key]) {
+                    userGroups[key] = [];
+                }
+                userGroups[key].push(rental.equipment);
+            });
+
+            Object.values(userGroups).forEach(group => {
+                if (group.length >= 2) {
+                    const cameras = group.filter(eq => equipmentCategories['카메라'].includes(eq));
+                    const lenses = group.filter(eq => equipmentCategories['렌즈'].includes(eq));
+                    
+                    cameras.forEach(camera => {
+                        lenses.forEach(lens => {
+                            const cameraShort = camera.substring(0, 12);
+                            const lensShort = lens.substring(0, 15);
+                            const combo = `${cameraShort} + ${lensShort}`;
+                            combinations[combo] = (combinations[combo] || 0) + 1;
+                        });
+                    });
+                }
+            });
+
+            const topCombinations = Object.entries(combinations)
+                .sort(([,a], [,b]) => b - a)
+                .slice(0, 10);
+                
+            const chartData = topCombinations.length > 0 ? topCombinations : [
+                ['데이터 없음', 0]
+            ];
+            
+            createChart('combinationChart', 'bar', {
+                labels: chartData.map(c => c[0]),
+                datasets: [{
+                    label: '조합 빈도',
+                    data: chartData.map(c => c[1]),
+                    backgroundColor: 'rgba(102, 126, 234, 0.8)',
+                    borderColor: 'rgba(102, 126, 234, 1)',
+                    borderWidth: 2,
+                    borderRadius: 6
+                }]
+            }, {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                        callbacks: {
+                            label: function(context) {
+                                return `조합 빈도: ${context.parsed.y}회`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: { 
+                        beginAtZero: true, 
+                        min: 0, 
+                        ticks: { 
+                            stepSize: 1,
+                            color: '#64748b'
+                        },
+                        grid: {
+                            color: 'rgba(148, 163, 184, 0.12)'
+                        }
+                    },
+                    x: {
+                        ticks: {
+                            maxRotation: 45,
+                            font: { size: 10 },
+                            color: '#64748b'
+                        }
+                    }
+                },
+                animation: {
+                    duration: 1200,
+                    easing: 'easeOutQuart'
+                }
+            });
+        }
+    </script>
+</body>
+</html>
